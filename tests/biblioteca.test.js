@@ -219,3 +219,37 @@ test("ningún formato cita ya la NOM-017-STPS-2008", () => {
   const ref = extraer("FORMATOS_REF");
   assert.ok(ref.every(f => f.nk !== "NOM-017-STPS-2008"));
 });
+
+const H = extraer("FORMATOS_H");
+
+test("auditorías con diseño del original: 13 formatos, códigos y hoja", () => {
+  assert.strictEqual(H.length, 13);
+  const cods = H.map(f => f.c);
+  assert.strictEqual(new Set(cods).size, cods.length);
+  cods.forEach(c => assert.ok(+c.slice(6) >= 100 && +c.slice(6) <= 112, c));
+  for (const f of H) {
+    assert.strictEqual(f.tipo, "seleccion", f.c);
+    assert.strictEqual(f.hoja, "auditoria", f.c);
+    assert.ok(f.aud && f.aud.cols.length >= 3, f.c + " sin columnas");
+    assert.ok(f.aud.rows.length >= 8, f.c + " con pocas filas");
+    assert.ok(f.aud.acc >= 1, f.c + " sin renglones de acción correctiva");
+  }
+});
+
+test("las columnas de cada auditoría traen título y ancho que suma 100", () => {
+  for (const f of H) {
+    f.aud.cols.forEach(c => {
+      assert.ok(c.t && typeof c.t === "string", f.c + " columna sin título");
+      assert.ok(c.w > 0 && c.w <= 92, f.c + " ancho fuera de rango");
+    });
+    const suma = f.aud.cols.reduce((a, c) => a + c.w, 0);
+    assert.ok(Math.abs(suma - 100) < 1.5, f.c + " anchos suman " + suma);
+  }
+});
+
+test("cada auditoría apunta a una norma del catálogo y el render existe", () => {
+  const normas = (html.match(/k:'(NOM|ISO|IMSS)[^']*'/g) || []).map(s => s.slice(3, -1));
+  for (const f of H) assert.ok(normas.includes(f.nk), f.c + " con norma fuera del catálogo: " + f.nk);
+  assert.ok(html.includes("window.hoja_auditoria = hojaAuditoria"), "falta el registro del render");
+  assert.ok(html.includes(".pdoc.auddoc"), "falta el CSS del diseño");
+});
